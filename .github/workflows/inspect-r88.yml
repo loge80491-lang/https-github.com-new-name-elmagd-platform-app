@@ -1,0 +1,39 @@
+name: Inspect and validate R88 archive
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract R88 archive
+        run: |
+          mkdir -p /tmp/r88
+          unzip -q releases/R88/Elmagd-Platform-Admin-Console-R88.zip -d /tmp/r88
+          test -f /tmp/r88/Elmagd-Platform-Admin-Console-R88/backend/package.json
+          echo "Archive extracted successfully"
+          find /tmp/r88/Elmagd-Platform-Admin-Console-R88 -maxdepth 2 -type f | sort | head -250
+      - name: Validate backend package
+        working-directory: /tmp/r88/Elmagd-Platform-Admin-Console-R88/backend
+        run: |
+          node --version
+          npm --version
+          npm ci
+          npm run
+          npm test --if-present
+          npm run check --if-present
+          npm run release-check --if-present
+      - name: Upload extracted source for deployment inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: r88-extracted-source
+          path: /tmp/r88/Elmagd-Platform-Admin-Console-R88/
+          if-no-files-found: error
+          retention-days: 3
